@@ -387,12 +387,25 @@ public class XZOutputStream extends FinishableOutputStream {
      */
     @Override
     public void write(byte[] buf, int off, int len) throws IOException {
-        if (off < 0 || len < 0 || off + len < 0 || off + len > buf.length)
-            throw new IndexOutOfBoundsException();
+        // Follow the standard OutputStream contract precisely:
+        // - Null buffer -> NullPointerException
+        // - Invalid off/len -> IndexOutOfBoundsException
+        // - len == 0 -> no-op (even if the stream is finished)
+        if (buf == null)
+            throw new NullPointerException("buf is null");
+
+        // Use bounds check to avoid integer overflow.
+        if (off < 0 || len < 0 || len > buf.length - off)
+            throw new IndexOutOfBoundsException(
+                    "off=" + off + ", len=" + len + ", buf.length=" + buf.length);
+
+        if (len == 0)
+            return;
 
         if (exception != null)
             throw exception;
 
+        // Only throw for writes with len > 0 after finish/close.
         if (finished)
             throw new XZIOException("Stream finished or closed");
 
